@@ -9,16 +9,19 @@ from smtplib import SMTP
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.application import MIMEApplication
+from email import message_from_file, message_from_bytes, message_from_string
 from os.path import split as pathsplit
+from typing import Sequence
 
 class Mail:
 	def __init__(
 			self,
 			host: str, port: int = 587,
-			sender: str|None = None, recipients: str|list|tuple|None = None,
-			subject: str|None = None,
-			body: str|None = None,
-			attachments: str|dict|None = None,):
+			sender: str | None = None,
+			recipients: str | Sequence[str] | None = None,
+			subject: str | None = None,
+			body: str | None = None,
+			attachments: str | dict | None = None) -> None:
 		"""
 		Starts an SMTP server.
 
@@ -38,18 +41,19 @@ class Mail:
 		return
 
 	def __str__(self) -> str:
-		recipients = '\033[0m, \033[4m'.join(self.recipients or [])
+		recipients = '\033[0m, \033[4m'.join(self.recipients or []) # ]]
 		body: str = self.body or "(no body)"
 		subject: str = self.subject or "(no subject)"
-		attachments: str = ' '.join([f'\033[4;7;34m{a}\033[0m' for a in self.attachments])
+		attachments: str = ' '.join([f'\033[4;7;34m{a}\033[0m' for a in self.attachments]) # ]]
 		rstr = f"""	\033[1m{subject}\033[0m
 	From: \033[4m{self.sender}\033[0m
 	To:   \033[4m{recipients}\033[0m
 
 	{body}
 
-	{attachments}"""
+	{attachments}""" # ]]]]]]
 		return rstr
+
 	@property
 	def subject(self) -> str:
 		if "Subject" not in self.mail: return ''
@@ -77,24 +81,24 @@ class Mail:
 		self.bodytext = item
 
 	@property
-	def sender(self) -> str|None:
+	def sender(self) -> str | None:
 		if "From" not in self.mail: return None
 		return self.mail["From"]
 	@sender.setter
 	def sender(self, item: str) -> None: self.mail["From"] = item
 
 	@property
-	def recipients(self) -> str|tuple[str, ...]|None:
+	def recipients(self) -> str | Sequence[str] | None:
 		if "To" not in self.mail: return None
 		return tuple(r.strip() for r in self.mail['To'].split(","))
 	@recipients.setter
-	def recipients(self, item: str|list[str]|tuple[str, ...]) -> None:
+	def recipients(self, item: str | Sequence[str]) -> None:
 		if isinstance(item, str):
 			self.mail['To'] = item
 			return
 		self.mail['To'] = ', '.join(item)
 
-	def attach_single(self, file: str|bytes, filename: str|None = None) -> None:
+	def attach_single(self, file: str | bytes, filename: str | None = None) -> None:
 		"""
 		Attaches a `file` with `filename`.
 
@@ -106,7 +110,7 @@ class Mail:
 		Raises:
 			TypeError: Expected path (str) or file (bytes) but got `file` (`type(file)`).
 		"""
-		if not isinstance(file, str|bytes):
+		if not isinstance(file, str | bytes):
 			raise TypeError(f'Expected path (str) or file (bytes) but got "{file}" ({type(file)}).')
 		if isinstance(file, str):
 			with open(file, "rb") as f: fbytes = f.read()
@@ -119,7 +123,7 @@ class Mail:
 		))
 		return
 
-	def attach(self, files: str|bytes|dict[str, str|bytes], filename: str|None = None) -> None:
+	def attach(self, files: str | bytes | dict[str, str | bytes], filename: str | None = None) -> None:
 		if isinstance(files, bytes) and not filename:
 			raise TypeError('`filename` is required when a `bytes` object is given.')
 		if isinstance(files, str) and not filename:
@@ -128,12 +132,12 @@ class Mail:
 			self.attach_single(files, filename)
 			return
 		for name, file in files.items():
-			if not (isinstance(name, str) and isinstance(file, str|bytes)):
+			if not (isinstance(name, str) and isinstance(file, str | bytes)):
 				raise TypeError("Items in the dictionary must be in the form of `{str: str | bytes}`.")
 			self.attach_single(file, name)
 		return
 
-	def send(self, password) -> bool:
+	def send(self, password: str) -> bool:
 		try:
 			self.server.starttls()
 			if self.sender is None:
@@ -153,15 +157,34 @@ class Mail:
 			f.write(self.mail.as_string())
 		return
 
+	# TODO: Read mails from different sources.
+
+	@classmethod
+	def from_bytes(cls, b: bytes):
+		raise NotImplementedError()
+
+	@classmethod
+	def from_file(cls, p: str):
+		# See https://stackoverflow.com/a/7446571/16692175
+		# on how to read MIMEMultipart text files.
+		message = message_from_file(open(p))
+		print(message)
+		raise NotImplementedError()
+
+	@classmethod
+	def from_str(cls, s: str):
+		raise NotImplementedError()
+
 class Gmail(Mail):
 	def __init__(self,
-			sender: str|None = None, recipients: str|list|tuple|None = None,
-			subject: str|None = None,
-			body: str|None = None,
-			attachments: str|dict|None = None,):
-		super().__init__('smtp.gmail.com', 587, sender, recipients, subject, body, attachments)
+			sender: str | None = None,
+			recipients: str | Sequence[str] | None = None,
+			subject: str | None = None,
+			body: str | None = None,
+			attachments: str | dict | None = None) -> None:
+		super().__init__(
+			'smtp.gmail.com', 587,
+			sender, recipients,
+			subject, body, attachments)
 		return
 
-def main() -> None: return
-
-if __name__ == '__main__': main()
